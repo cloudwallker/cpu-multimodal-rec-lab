@@ -70,3 +70,11 @@ support_mix = (可见邻居向量之和 + τ × μ) / (n + τ)
 ## 署名与许可
 
 模型适配自 Xin Zhou 在 MMRec 的实现，保留 GPL-3.0 与原作者署名，见 [LICENSE](LICENSE)、[NOTICE](NOTICE)。独立 FREEDOM 仓库另有许可声明。代码许可不授予作者预处理 Amazon 数据的再分发权；本仓库不含这些数据或原始图文素材。
+
+## 比较两次运行的推荐列表
+
+对同一数据集和划分上的两次运行，可逐用户对齐已保存的排序，统计前 K 项顺序完全相同的人数，并计算前 K 项商品集合的平均 Jaccard 系数。程序会检查用户集合是否一致。两边列表都为空的用户计入顺序一致人数，平均重合度仅计入至少有一项的用户。
+
+```sh
+python scripts/compare_rankings.py run-a/rankings.json run-b/rankings.json --k 10
+```

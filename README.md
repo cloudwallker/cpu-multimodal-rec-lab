@@ -70,3 +70,11 @@ It falls back to `μ` when `n = 0`; hidden values and imputed vectors do not pro
 ## Attribution and license
 
 The adapted model is based on Xin Zhou's MMRec implementation and retains its GPL-3.0 attribution; see [LICENSE](LICENSE) and [NOTICE](NOTICE). The separate FREEDOM repository has a different license statement. The code license does not grant redistribution rights to author-preprocessed Amazon data. This repository does not include those data or the original images/text.
+
+## Compare two saved recommendation lists
+
+For runs on the same dataset and split, compare identical top-K ordering and mean per-user Jaccard overlap using the available items up to K. The command aligns user IDs and rejects mismatched cohorts. Users with two empty lists count toward identical order and are excluded from mean overlap.
+
+```sh
+python scripts/compare_rankings.py run-a/rankings.json run-b/rankings.json --k 10
+```
