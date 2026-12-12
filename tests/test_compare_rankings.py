@@ -9,6 +9,17 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "compare_rankings.py"
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_movement_distinguishes_rank_and_set_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a.json", Path(tmp) / "b.json"
+            for path, rows in [(a, [[1, 2], [], [], [1]]), (b, [[2, 1], [1], [], [2]])]:
+                path.write_text(json.dumps([dict(user=i, items=x) for i, x in enumerate(rows)]))
+            result = json.loads(subprocess.check_output([sys.executable, str(SCRIPT), str(a),
+                                                        str(b), "--movement", "--explain", "3"]))
+            self.assertEqual(result["movement"], {"reordered_only": 1, "membership_changed": 2})
+            self.assertEqual(result["users_with_items"], 3)
+            self.assertEqual(len(result["changes"]), 3)
+
     def test_reordered_cohort_cutoff_empty_rankings_and_incompatible_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp) / "a.json", Path(tmp) / "b.json"

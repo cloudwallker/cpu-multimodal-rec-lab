@@ -60,7 +60,7 @@ def exposure_changes(left, right, limit):
     }
 
 
-def compare(left_path, right_path, k, explain=0, exposure=0):
+def compare(left_path, right_path, k, explain=0, exposure=0, movement=False):
     if type(exposure) is not int or exposure < 0:
         raise ValueError("exposure must be a nonnegative integer")
     if type(explain) is not int or explain < 0:
@@ -73,14 +73,25 @@ def compare(left_path, right_path, k, explain=0, exposure=0):
     overlaps = []
     changed = []
     unchanged = 0
+    reordered = replaced = 0
     for user, items in left.items():
         other = right[user]
         unchanged += items == other
-        union = set(items).union(other)
-        if union:
-            overlaps.append(len(set(items).intersection(other)) / len(union))
-            if explain and items != other:
-                changed.append((overlaps[-1], user))
+        if not items and not other:
+            continue
+        if items == other:
+            overlaps.append(1.0)
+            continue
+        # Validation guarantees that each ranking contains unique items.
+        union_size = len(set(items).union(other))
+        common = len(items) + len(other) - union_size
+        if common == union_size:
+            reordered += 1
+        else:
+            replaced += 1
+        overlaps.append(common / union_size)
+        if explain:
+            changed.append((overlaps[-1], user))
     result = {"k": k, "users": len(left), "identical_order": unchanged,
               "users_with_items": len(overlaps),
               "mean_jaccard": sum(overlaps) / len(overlaps) if overlaps else None}
@@ -89,6 +100,8 @@ def compare(left_path, right_path, k, explain=0, exposure=0):
             explain_changes(user, left[user], right[user], overlap)
             for overlap, user in heapq.nsmallest(explain, changed)
         ]
+    if movement:
+        result["movement"] = {"reordered_only": reordered, "membership_changed": replaced}
     if exposure:
         result["exposure"] = exposure_changes(left, right, exposure)
     return result
@@ -103,9 +116,11 @@ def main():
                         help="show up to N changed users, lowest overlap first")
     parser.add_argument("--exposure", type=int, default=0, metavar="N",
                         help="report item coverage and up to N largest changes in user reach")
+    parser.add_argument("--movement", action="store_true",
+                        help="separate reorderings from changes in membership")
     args = parser.parse_args()
     try:
-        print(json.dumps(compare(args.left, args.right, args.k, args.explain, args.exposure), indent=2))
+        print(json.dumps(compare(args.left, args.right, args.k, args.explain, args.exposure, args.movement), indent=2))
     except (OSError, ValueError) as exc:
         parser.exit(2, f"comparison failed: {exc}\n")
 
