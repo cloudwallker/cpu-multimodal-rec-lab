@@ -78,3 +78,5 @@ support_mix = (可见邻居向量之和 + τ × μ) / (n + τ)
 ```sh
 python scripts/compare_rankings.py run-a/rankings.json run-b/rankings.json --k 10
 ```
+
+加上 `--explain 5` 可查看前 K 名发生变化的至多五位用户。报告按第一份到第二份的方向列出新增、移出和名次变动，排名从 1 起算。Jaccard 重叠度越低越靠前，相同时按用户编号排序。仅改变顺序的列表仍会出现，重叠度为 1。明细数量限制不会改变总体指标。

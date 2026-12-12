@@ -78,3 +78,5 @@ For runs on the same dataset and split, compare identical top-K ordering and mea
 ```sh
 python scripts/compare_rankings.py run-a/rankings.json run-b/rankings.json --k 10
 ```
+
+Add `--explain 5` to inspect up to five changed users in the top K. The report lists additions, removals and one-based rank movements from the first run to the second. Users with the lowest Jaccard overlap appear first, with ties ordered by user ID. A pure reorder still appears with overlap 1. The limit only affects details.

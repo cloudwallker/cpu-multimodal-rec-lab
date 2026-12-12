@@ -23,3 +23,25 @@ class ComparisonTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
             a.write_text("[]")
             self.assertIsNone(json.loads(subprocess.check_output(cmd))["mean_jaccard"])
+
+    def test_explain_limits_details_without_changing_aggregate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a.json", Path(tmp) / "b.json"
+            left = {9: [2, 3], 7: [], 4: [8], 2: [1, 2, 3], 0: [1, 2, 9]}
+            right = {9: [3, 2], 7: [2], 4: [], 2: [2, 3], 0: [1, 2]}
+            for file, data in ((a, left), (b, right)):
+                file.write_text(json.dumps([{"user": u, "items": items} for u, items in data.items()]),
+                                encoding="utf-8-sig")
+            cmd = [sys.executable, str(SCRIPT), str(a), str(b), "--k", "2"]
+            result = json.loads(subprocess.check_output([*cmd, "--explain", "10"]))
+            changes = result.pop("changes")
+            self.assertEqual(result, json.loads(subprocess.check_output(cmd)))
+            self.assertEqual([row["user"] for row in changes], [4, 7, 2, 9])
+            self.assertEqual(changes[2]["added"], [3])
+            self.assertEqual(changes[2]["removed"], [1])
+            self.assertEqual(changes[2]["moved"], [{"item": 2, "from": 2, "to": 1}])
+            self.assertEqual(changes[3]["jaccard"], 1.0)
+            self.assertEqual(len(changes[3]["moved"]), 2)
+            limited = json.loads(subprocess.check_output([*cmd, "--explain", "2"]))
+            self.assertEqual(limited["changes"], changes[:2])
+            self.assertEqual(subprocess.run([*cmd, "--explain", "-1"], capture_output=True).returncode, 2)
