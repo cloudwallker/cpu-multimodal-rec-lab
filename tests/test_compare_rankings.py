@@ -45,3 +45,24 @@ class ComparisonTests(unittest.TestCase):
             limited = json.loads(subprocess.check_output([*cmd, "--explain", "2"]))
             self.assertEqual(limited["changes"], changes[:2])
             self.assertEqual(subprocess.run([*cmd, "--explain", "-1"], capture_output=True).returncode, 2)
+
+    def test_exposure_counts_users_per_item_at_cutoff_and_limits_only_details(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a.json", Path(tmp) / "b.json"
+            for path, rankings in [(a, [[1, 3, 9], [1, 2], [5, 4]]),
+                                   (b, [[2, 3], [2], [4, 5, 1]])]:
+                path.write_text(json.dumps([{"user": u, "items": v} for u, v in enumerate(rankings)]))
+            cmd = [sys.executable, str(SCRIPT), str(a), str(b), "--k", "2", "--explain", "1"]
+            output = json.loads(subprocess.check_output([*cmd, "--exposure", "1"]))
+            self.assertEqual(output.pop("exposure"), {
+                "distinct_before": 5, "distinct_after": 4, "new_items": 0, "lost_items": 1,
+                "changed_items": 2, "largest_changes": [
+                    {"item": 1, "before": 2, "after": 0, "delta": -2}
+                ]})
+            self.assertEqual(output, json.loads(subprocess.check_output(cmd)))
+            self.assertEqual(subprocess.run([*cmd, "--exposure", "-1"], capture_output=True).returncode, 2)
+            a.write_text(json.dumps([{"user": 0, "items": [2]}]))
+            b.write_text(json.dumps([{"user": 0, "items": [1]}]))
+            shifts = json.loads(subprocess.check_output([*cmd, "--exposure", "5"]))["exposure"]
+            self.assertEqual([r["item"] for r in shifts["largest_changes"]], [1, 2])
+            self.assertEqual(shifts["new_items"], 1)

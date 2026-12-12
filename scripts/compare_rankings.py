@@ -1,5 +1,6 @@
 """Compare two saved rankings.json files from runs on the same dataset and split."""
 import argparse
+from collections import Counter
 import heapq
 import json
 from pathlib import Path
@@ -40,7 +41,28 @@ def explain_changes(user, before, after, overlap):
     }
 
 
-def compare(left_path, right_path, k, explain=0):
+def exposure_changes(left, right, limit):
+    before = Counter(item for ranking in left.values() for item in ranking)
+    after = Counter(item for ranking in right.values() for item in ranking)
+    shifts = {item: after[item] - before[item] for item in before.keys() | after.keys()
+              if after[item] != before[item]}
+    largest = heapq.nsmallest(limit, shifts, key=lambda item: (-abs(shifts[item]), item))
+    return {
+        "distinct_before": len(before),
+        "distinct_after": len(after),
+        "new_items": len(after.keys() - before.keys()),
+        "lost_items": len(before.keys() - after.keys()),
+        "changed_items": len(shifts),
+        "largest_changes": [
+            {"item": item, "before": before[item], "after": after[item], "delta": shifts[item]}
+            for item in largest
+        ],
+    }
+
+
+def compare(left_path, right_path, k, explain=0, exposure=0):
+    if type(exposure) is not int or exposure < 0:
+        raise ValueError("exposure must be a nonnegative integer")
     if type(explain) is not int or explain < 0:
         raise ValueError("explain must be a nonnegative integer")
     if type(k) is not int or k < 1:
@@ -67,6 +89,8 @@ def compare(left_path, right_path, k, explain=0):
             explain_changes(user, left[user], right[user], overlap)
             for overlap, user in heapq.nsmallest(explain, changed)
         ]
+    if exposure:
+        result["exposure"] = exposure_changes(left, right, exposure)
     return result
 
 
@@ -77,9 +101,11 @@ def main():
     parser.add_argument("--k", type=int, default=20)
     parser.add_argument("--explain", type=int, default=0, metavar="N",
                         help="show up to N changed users, lowest overlap first")
+    parser.add_argument("--exposure", type=int, default=0, metavar="N",
+                        help="report item coverage and up to N largest changes in user reach")
     args = parser.parse_args()
     try:
-        print(json.dumps(compare(args.left, args.right, args.k, args.explain), indent=2))
+        print(json.dumps(compare(args.left, args.right, args.k, args.explain, args.exposure), indent=2))
     except (OSError, ValueError) as exc:
         parser.exit(2, f"comparison failed: {exc}\n")
 

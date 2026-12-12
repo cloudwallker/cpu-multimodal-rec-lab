@@ -80,3 +80,5 @@ python scripts/compare_rankings.py run-a/rankings.json run-b/rankings.json --k 1
 ```
 
 Add `--explain 5` to inspect up to five changed users in the top K. The report lists additions, removals and one-based rank movements from the first run to the second. Users with the lowest Jaccard overlap appear first, with ties ordered by user ID. A pure reorder still appears with overlap 1. The limit only affects details.
+
+With `--exposure 10`, the ranking comparison also reports how many distinct items appear, enter or disappear across all users’ top K lists. Each item counts once per user, regardless of rank. The ten largest absolute changes in user counts are shown with signed deltas, breaking ties by item ID. Combine with `--explain` for user detail.
